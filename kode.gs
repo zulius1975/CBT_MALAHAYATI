@@ -6,11 +6,78 @@ const GROUP_SHEET_NAME = 'KELOMPOK_TUGAS';
 const ESSAY_SHEET_NAME = 'JAWABAN_ESSAY';
 
 function doGet(e) {
+  if (e && e.parameter && e.parameter.action) {
+    return handleApiRequest(e.parameter.action, e.parameter);
+  }
   return HtmlService.createTemplateFromFile('Index')
     .evaluate()
     .setTitle('CBT Universitas Malahayati')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no');
+}
+
+// Endpoint API JSON untuk GitHub Pages (fetch POST)
+function doPost(e) {
+  try {
+    const rawBody = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    const body = JSON.parse(rawBody);
+    const action = body.action || (e && e.parameter && e.parameter.action) || '';
+    const args = Array.isArray(body.args) ? body.args : [];
+    return handleApiRequest(action, args);
+  } catch (err) {
+    return createJsonResponse({ status: 'error', message: 'Invalid JSON request: ' + err.message });
+  }
+}
+
+function createJsonResponse(payload) {
+  return ContentService
+    .createTextOutput(JSON.stringify(payload))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function handleApiRequest(action, args) {
+  const allowedFunctions = {
+    getLogoSources: () => getLogoSources(),
+    loginUser: (a) => loginUser(a[0], a[1]),
+    saveStudentAssignmentGroup: (a) => saveStudentAssignmentGroup(a[0]),
+    validateExamAccess: (a) => validateExamAccess(a[0], a[1], a[2], a[3]),
+    recordViolation: (a) => recordViolation(a[0], a[1], a[2], a[3], a[4]),
+    submitExam: (a) => submitExam(a[0]),
+    getAdminDashboardData: () => getAdminDashboardData(),
+    saveEssayGradeByAdmin: (a) => saveEssayGradeByAdmin(a[0]),
+    deleteEssayData: (a) => deleteEssayData(a[0], a[1]),
+    deleteKelompokTugasData: (a) => deleteKelompokTugasData(a[0], a[1]),
+    saveGroupAssignmentScore: (a) => saveGroupAssignmentScore(a[0]),
+    addMahasiswa: (a) => addMahasiswa(a[0], a[1], a[2]),
+    updateMahasiswa: (a) => updateMahasiswa(a[0], a[1], a[2], a[3]),
+    importMahasiswaBatch: (a) => importMahasiswaBatch(a[0]),
+    manageMahasiswaAction: (a) => manageMahasiswaAction(a[0], a[1]),
+    resetBlokirMahasiswaByMk: (a) => resetBlokirMahasiswaByMk(a[0], a[1]),
+    addMataKuliah: (a) => addMataKuliah(a[0], a[1], a[2]),
+    updateMataKuliah: (a) => updateMataKuliah(a[0], a[1], a[2], a[3]),
+    importMataKuliahBatch: (a) => importMataKuliahBatch(a[0]),
+    deleteMataKuliah: (a) => deleteMataKuliah(a[0], a[1]),
+    addSoal: (a) => addSoal(a[0]),
+    importSoalBatch: (a) => importSoalBatch(a[0]),
+    updateSoal: (a) => updateSoal(a[0], a[1]),
+    manageSoal: (a) => manageSoal(a[0], a[1], a[2], a[3]),
+    saveJadwal: (a) => saveJadwal(a[0], a[1], a[2], a[3], a[4], a[5]),
+    deleteJadwal: (a) => deleteJadwal(a[0]),
+    deleteHasil: (a) => deleteHasil(a[0], a[1], a[2]),
+    clearPelanggaran: () => clearPelanggaran(),
+    updatePengaturan: (a) => updatePengaturan(a[0], a[1], a[2], a[3], a[4])
+  };
+
+  if (!allowedFunctions[action]) {
+    return createJsonResponse({ status: 'error', message: 'Endpoint tidak dikenal: ' + action });
+  }
+
+  try {
+    const result = allowedFunctions[action](Array.isArray(args) ? args : []);
+    return createJsonResponse({ ok: true, data: result });
+  } catch (err) {
+    return createJsonResponse({ ok: false, message: err.message || String(err) });
+  }
 }
 
 // Endpoint: Mengambil logo dari Google Drive untuk ditampilkan di halaman login
@@ -42,7 +109,7 @@ function getHeaderRowIndex(data) {
   for (let i = 0; i < Math.min(data.length, 10); i++) {
     const rowStr = data[i].map(cell => String(cell).trim().toUpperCase());
     if (knownHeaders.some(h => rowStr.includes(h))) {
-      return i; // indeks 0-based (Baris 4 = indeks 3)
+      return i;
     }
   }
   return 0;
@@ -53,17 +120,15 @@ function getMaxBlokirSetting(settingsList) {
   const settings = settingsList || getSheetData('PENGATURAN');
   const rawVal = settings.find(s => String(s.KEY || '').trim().toUpperCase() === 'MAX_BLOKIR')?.VALUE;
   const parsed = Number(rawVal);
-  return (!Number.isNaN(parsed) && parsed >= 1) ? Math.floor(parsed) : 5;
+  return (!Number.isNaN(parsed) && parsed >= 0) ? Math.floor(parsed) : 5;
 }
 
 // Helper: Menghitung jumlah pelanggaran & status blokir mahasiswa per mata kuliah
-// Diblokir apabila jumlah pelanggaran mencapai/melebihi batas maksimal blokir pada MK tersebut (count >= maxBlokir)
 function getSubjectViolationStatus(npm, kodeMk, maxBlokirOverride, pelanggaranList) {
   const cleanNpm = String(npm || '').trim();
-  const cleanMk = parseMkAndCategory(kodeMk, '').kodeMk;
-  const parsedOverride = Number(maxBlokirOverride);
-  const maxBlokir = (!Number.isNaN(parsedOverride) && parsedOverride >= 1)
-    ? Math.floor(parsedOverride)
+  const cleanMk = String(kodeMk || '').trim().toUpperCase();
+  const maxBlokir = (maxBlokirOverride !== undefined && maxBlokirOverride !== null)
+    ? Number(maxBlokirOverride)
     : getMaxBlokirSetting();
   const list = pelanggaranList || getSheetData('PELANGGARAN');
 
@@ -76,7 +141,7 @@ function getSubjectViolationStatus(npm, kodeMk, maxBlokirOverride, pelanggaranLi
   return {
     count: count,
     maxBlokir: maxBlokir,
-    isBlocked: count >= maxBlokir,
+    isBlocked: count > maxBlokir,
     remainingChances: Math.max(0, maxBlokir - count)
   };
 }
@@ -122,7 +187,7 @@ function parseJenisSoalValue(rawVal, explicitKategori) {
   };
 }
 
-// Helper: Memisahkan Kode MK & Kategori pada sheet HASIL / JADWAL / PELANGGARAN
+// Helper: Memisahkan Kode MK & Kategori pada sheet HASIL / JADWAL
 function parseMkAndCategory(rawMk, explicitJenis) {
   const str = String(rawMk || '').trim().toUpperCase();
   const exp = String(explicitJenis || '').trim().toUpperCase();
@@ -133,20 +198,11 @@ function parseMkAndCategory(rawMk, explicitJenis) {
   if (bracketMatch) {
     kodeMk = bracketMatch[1].trim();
     if (!kategori) kategori = bracketMatch[2].trim();
-    return { kodeMk, kategori };
   }
-
-  const parenMatch = str.match(/^(.+?)\s*\((UTS|UAS|QUIZ|PENUGASAN)\)$/);
-  if (parenMatch) {
-    kodeMk = parenMatch[1].trim();
-    if (!kategori) kategori = parenMatch[2].trim();
-    return { kodeMk, kategori };
-  }
-
   return { kodeMk, kategori };
 }
 
-// Helper: Menghitung Nilai Akhir (UAS 30%, UTS 30%, rata-rata penjumlahan QUIZ & PENUGASAN 40%)
+// Helper: Menghitung Nilai Akhir (UAS 30%, UTS 30%, rata-rata QUIZ & PENUGASAN 40%)
 function calculateWeightedFinalScore(scores) {
   const hasUts = scores.UTS !== null && scores.UTS !== undefined && !Number.isNaN(Number(scores.UTS));
   const hasUas = scores.UAS !== null && scores.UAS !== undefined && !Number.isNaN(Number(scores.UAS));
@@ -202,7 +258,7 @@ function getOrCreateEssaySheet() {
   return sheet;
 }
 
-// Helper: Membaca sheet menjadi array of objects yang aman diserialisasi ke HTML
+// Helper: Membaca sheet menjadi array of objects yang aman diserialisasi ke HTML/JSON
 function getSheetData(sheetName) {
   const sheet = SS.getSheetByName(sheetName);
   if (!sheet) return [];
@@ -250,21 +306,21 @@ function getSheetData(sheetName) {
   return results;
 }
 
-// 1. AUTENTIKASI LOGIN (Blokir tidak mengunci akun secara global; diperiksa per MK)
+// 1. AUTENTIKASI LOGIN
 function loginUser(username, password) {
   const settings = getSheetData('PENGATURAN');
   const adminUser = String(settings.find(s => s.KEY === 'ADMIN_USER')?.VALUE || 'admin').trim();
   const adminPass = String(settings.find(s => s.KEY === 'ADMIN_PASS')?.VALUE || 'Alf@ndi1975').trim();
   const maxBlokir = getMaxBlokirSetting(settings);
 
-  if (username.trim() === adminUser && password.trim() === adminPass) {
+  if (String(username || '').trim() === adminUser && String(password || '').trim() === adminPass) {
     return { status: 'success', role: 'admin' };
   }
 
   const mhsList = getSheetData('MAHASISWA');
   const mhs = mhsList.find(m =>
-    String(m.NAMA).trim().toLowerCase() === username.trim().toLowerCase() &&
-    String(m.NPM).trim() === password.trim()
+    String(m.NAMA).trim().toLowerCase() === String(username || '').trim().toLowerCase() &&
+    String(m.NPM).trim() === String(password || '').trim()
   );
 
   if (!mhs) {
@@ -381,28 +437,24 @@ function saveStudentAssignmentGroup(payload) {
 }
 
 // 2. VALIDASI TOKEN, BLOKIR PER MATA KULIAH, RIWAYAT UJIAN & JADWAL WAKTU
-function validateExamAccess(npm, kodeMk, tokenInput, jenisUjianInput, maxBlokirOverride) {
+function validateExamAccess(npm, kodeMk, tokenInput, jenisUjianInput) {
   const settings = getSheetData('PENGATURAN');
   const validToken = String(settings.find(s => s.KEY === 'TOKEN_UJIAN')?.VALUE || '').trim();
-  const parsedMaxOverride = Number(maxBlokirOverride);
-  const maxBlokir = (!Number.isNaN(parsedMaxOverride) && parsedMaxOverride >= 1)
-    ? Math.floor(parsedMaxOverride)
-    : getMaxBlokirSetting(settings);
+  const maxBlokir = getMaxBlokirSetting(settings);
   const cleanMk = String(kodeMk || '').trim().toUpperCase();
   const cleanJenis = EXAM_CATEGORIES.includes(String(jenisUjianInput || '').trim().toUpperCase())
     ? String(jenisUjianInput).trim().toUpperCase()
     : '';
 
-  if (tokenInput.trim().toUpperCase() !== validToken.toUpperCase()) {
+  if (String(tokenInput || '').trim().toUpperCase() !== validToken.toUpperCase()) {
     return { status: 'error', message: 'Kode Token Ujian tidak valid!' };
   }
 
-  // Cek apakah mahasiswa terblokir khusus pada mata kuliah ini (mencapai/melebihi batas blokir MK)
   const violationStatus = getSubjectViolationStatus(npm, cleanMk, maxBlokir);
   if (violationStatus.isBlocked) {
     return {
       status: 'blocked',
-      message: `Akses ujian mata kuliah ${cleanMk} diblokir karena pelanggaran Anda (${violationStatus.count} kali) telah mencapai batas maksimal (${maxBlokir} kali). Anda tetap dapat mengikuti ujian pada mata kuliah lain.`
+      message: `Akses ujian mata kuliah ${cleanMk} diblokir karena pelanggaran Anda (${violationStatus.count} kali) telah melebihi batas maksimal (${maxBlokir} kali). Anda tetap dapat mengikuti ujian pada mata kuliah lain.`
     };
   }
 
@@ -524,22 +576,18 @@ function shuffleArray(array) {
   return arr;
 }
 
-// 3. CATAT PELANGGARAN & BLOKIR OTOMATIS PER MATA KULIAH (MENDUKUNG BATAS BLOKIR PER MK)
-function recordViolation(npm, nama, kelas, kodeMk, jenisPelanggaran, maxBlokirOverride) {
+// 3. CATAT PELANGGARAN & BLOKIR OTOMATIS PER MATA KULIAH
+function recordViolation(npm, nama, kelas, kodeMk, jenisPelanggaran) {
   const sheetPel = SS.getSheetByName('PELANGGARAN');
   const sheetMhs = SS.getSheetByName('MAHASISWA');
   const mhsData = getSheetData('MAHASISWA');
   const mhs = mhsData.find(m => String(m.NPM).trim() === String(npm).trim());
 
   const cleanMk = parseMkAndCategory(kodeMk, '').kodeMk;
-  const parsedMaxOverride = Number(maxBlokirOverride);
-  const maxBlokir = (!Number.isNaN(parsedMaxOverride) && parsedMaxOverride >= 1)
-    ? Math.floor(parsedMaxOverride)
-    : getMaxBlokirSetting();
-
+  const maxBlokir = getMaxBlokirSetting();
   const prevStatus = getSubjectViolationStatus(npm, cleanMk, maxBlokir);
   const count = prevStatus.count + 1;
-  const isBlocked = count >= maxBlokir;
+  const isBlocked = count > maxBlokir;
 
   const tz = Session.getScriptTimeZone();
   const timestamp = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss');
@@ -547,7 +595,6 @@ function recordViolation(npm, nama, kelas, kodeMk, jenisPelanggaran, maxBlokirOv
   sheetPel.appendRow([timestamp, npm, nama, kelas, cleanMk, jenisPelanggaran, count]);
 
   if (mhs) {
-    // Perbarui total akumulasi pelanggaran di tabel MAHASISWA tanpa mengunci STATUS_BLOKIR secara global
     const totalPelanggaranAllMk = (Number(mhs.JML_PELANGGARAN) || 0) + 1;
     sheetMhs.getRange(mhs._rowIndex, 6).setValue(totalPelanggaranAllMk);
   }
@@ -560,9 +607,9 @@ function recordViolation(npm, nama, kelas, kodeMk, jenisPelanggaran, maxBlokirOv
   };
 }
 
-// 4. SUBMIT JAWABAN & HITUNG SKOR OTOMATIS (ESSAY DISERAHKAN KE ADMIN)
+// 4. SUBMIT JAWABAN & HITUNG SKOR OTOMATIS
 function submitExam(payload) {
-  const { npm, nama, kelas, kodeMk, jenisUjian, answers, pelanggaranCount, isBlocked, maxBlokirOverride } = payload;
+  const { npm, nama, kelas, kodeMk, jenisUjian, answers, pelanggaranCount, isBlocked } = payload;
   const cleanMk = String(kodeMk || '').trim().toUpperCase();
   const cleanJenis = EXAM_CATEGORIES.includes(String(jenisUjian || '').trim().toUpperCase())
     ? String(jenisUjian).trim().toUpperCase()
@@ -576,10 +623,7 @@ function submitExam(payload) {
 
   const settings = getSheetData('PENGATURAN');
   const kkm = Number(settings.find(s => s.KEY === 'KKM')?.VALUE || 70);
-  const parsedMaxOverride = Number(maxBlokirOverride);
-  const maxBlokir = (!Number.isNaN(parsedMaxOverride) && parsedMaxOverride >= 1)
-    ? Math.floor(parsedMaxOverride)
-    : getMaxBlokirSetting(settings);
+  const maxBlokir = getMaxBlokirSetting(settings);
 
   let totalScore = 0;
   let maxPossibleScore = 0;
@@ -637,7 +681,7 @@ function submitExam(payload) {
 
   const subjectStatus = getSubjectViolationStatus(npm, cleanMk, maxBlokir);
   const actualPelanggaranMk = Math.max(Number(pelanggaranCount) || 0, subjectStatus.count);
-  const blockedOnSubject = Boolean(isBlocked) || (actualPelanggaranMk >= maxBlokir);
+  const blockedOnSubject = Boolean(isBlocked) || (actualPelanggaranMk > maxBlokir);
 
   const hasObjective = maxPossibleScore > 0;
   const finalNilai = hasObjective ? Math.round((totalScore / maxPossibleScore) * 100) : 0;
@@ -645,28 +689,9 @@ function submitExam(payload) {
     ? 'MENUNGGU_ESSAY'
     : (finalNilai >= kkm ? 'LULUS' : 'REMEDIAL');
 
-  const sheetHasil = SS.getSheetByName('HASIL');
-  const hData = sheetHasil.getDataRange().getValues();
-  const hHeaderIdx = getHeaderRowIndex(hData);
-  let existingRow = -1;
-  for (let r = hHeaderIdx + 1; r < hData.length; r++) {
-    const rNpm = String(hData[r][1] || '').trim();
-    const rMk = String(hData[r][4] || '').trim().toUpperCase();
-    if (rNpm === String(npm).trim() && rMk === mkLabelHasil) {
-      existingRow = r + 1;
-      break;
-    }
-  }
-
-  if (existingRow > 0) {
-    sheetHasil.getRange(existingRow, 1, 1, 8).setValues([[
-      timestamp, npm, nama, kelas, mkLabelHasil, finalNilai, statusLulus, actualPelanggaranMk
-    ]]);
-  } else {
-    sheetHasil.appendRow([
-      timestamp, npm, nama, kelas, mkLabelHasil, finalNilai, statusLulus, actualPelanggaranMk
-    ]);
-  }
+  SS.getSheetByName('HASIL').appendRow([
+    timestamp, npm, nama, kelas, mkLabelHasil, finalNilai, statusLulus, actualPelanggaranMk
+  ]);
 
   const mhs = getSheetData('MAHASISWA').find(m => String(m.NPM).trim() === String(npm).trim());
   if (mhs) {
@@ -701,7 +726,6 @@ function getAdminDashboardData() {
   };
 }
 
-// Endpoint Admin: Menyimpan penilaian manual soal ESSAY oleh Admin
 function saveEssayGradeByAdmin(payload) {
   const { npm, kodeMk, jenisUjian, nilaiEssay, itemGrades } = payload || {};
   const cleanNpm = String(npm || '').trim();
@@ -781,7 +805,6 @@ function saveEssayGradeByAdmin(payload) {
   return getAdminDashboardData();
 }
 
-// Endpoint Admin: Menghapus data ISIAN ESSAY (satu baris atau seluruhnya)
 function deleteEssayData(mode, rowIndex) {
   const sheet = getOrCreateEssaySheet();
   const data = sheet.getDataRange().getValues();
@@ -797,7 +820,6 @@ function deleteEssayData(mode, rowIndex) {
   return getAdminDashboardData();
 }
 
-// Endpoint Admin: Menghapus data KELOMPOK TUGAS (satu baris atau seluruhnya)
 function deleteKelompokTugasData(mode, rowIndex) {
   const sheet = getOrCreateGroupSheet();
   const data = sheet.getDataRange().getValues();
@@ -813,7 +835,6 @@ function deleteKelompokTugasData(mode, rowIndex) {
   return getAdminDashboardData();
 }
 
-// Endpoint Admin: Memberikan nilai PENUGASAN yang sama untuk seluruh anggota satu kelompok
 function saveGroupAssignmentScore(payload) {
   const { kodeMk, kelas, namaKelompok, memberNpms, nilai } = payload || {};
   const cleanMk = String(kodeMk || '').trim().toUpperCase();
@@ -948,7 +969,6 @@ function manageMahasiswaAction(action, rowIndex) {
   return getAdminDashboardData();
 }
 
-// Helper internal untuk membersihkan pelanggaran mahasiswa tertentu
 function deletePelanggaranByNpm(npm, kodeMk) {
   const sheetPel = SS.getSheetByName('PELANGGARAN');
   if (!sheetPel) return;
@@ -978,7 +998,6 @@ function clearPelanggaranRowsOnly() {
   }
 }
 
-// Endpoint Admin: Reset blokir khusus satu mahasiswa pada satu mata kuliah tertentu
 function resetBlokirMahasiswaByMk(npm, kodeMk) {
   const cleanNpm = String(npm || '').trim();
   const cleanMk = parseMkAndCategory(kodeMk, '').kodeMk;
@@ -1204,13 +1223,13 @@ function clearPelanggaran() {
   return getAdminDashboardData();
 }
 
-// CRUD Pengaturan (Mendukung MAX_BLOKIR per mata kuliah)
+// CRUD Pengaturan
 function updatePengaturan(adminUser, adminPass, tokenUjian, kkm, maxBlokir) {
   const sheet = SS.getSheetByName('PENGATURAN');
   const data = sheet.getDataRange().getValues();
   const headerIdx = getHeaderRowIndex(data);
   const parsedMaxBlokir = (maxBlokir !== undefined && maxBlokir !== null && maxBlokir !== '' && !Number.isNaN(Number(maxBlokir)))
-    ? Math.max(1, Math.floor(Number(maxBlokir)))
+    ? Math.max(0, Math.floor(Number(maxBlokir)))
     : getMaxBlokirSetting();
 
   const updates = {
