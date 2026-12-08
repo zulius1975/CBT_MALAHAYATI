@@ -989,10 +989,7 @@
 </div>
 
 <script>
-
-  })();
-  // ==================== STATE GLOBAL ====================
-const APPS_SCRIPT_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwiqBeihb8TtrpJDukwI9MSOfu-P8nm-ngfH1VECxt0CKa57D6NV-fc7JVrf2QTHtHU/exec";
+  const APPS_SCRIPT_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwiqBeihb8TtrpJDukwI9MSOfu-P8nm-ngfH1VECxt0CKa57D6NV-fc7JVrf2QTHtHU/exec";
 
   (function setupAppsScriptFetchBridge() {
     const hasNativeBridge =
@@ -1041,8 +1038,11 @@ const APPS_SCRIPT_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwiqBeih
 
     window.google = window.google || {};
     window.google.script = window.google.script || {};
-    window.google.script.run = createRunner(null, null);  
-let currentUser = null;
+    window.google.script.run = createRunner(null, null);
+  })();
+
+  // ==================== STATE GLOBAL ====================
+  let currentUser = null;
   let availableMK = [];
   let classPeers = [];
   let studentExistingGroups = [];
