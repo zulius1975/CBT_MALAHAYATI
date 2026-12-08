@@ -25,7 +25,7 @@ function doPost(e) {
     const args = Array.isArray(body.args) ? body.args : [];
     return handleApiRequest(action, args);
   } catch (err) {
-    return createJsonResponse({ status: 'error', message: 'Invalid JSON request: ' + err.message });
+    return createJsonResponse({ __error: 'Invalid JSON request: ' + (err.message || String(err)) });
   }
 }
 
@@ -69,14 +69,14 @@ function handleApiRequest(action, args) {
   };
 
   if (!allowedFunctions[action]) {
-    return createJsonResponse({ status: 'error', message: 'Endpoint tidak dikenal: ' + action });
+    return createJsonResponse({ __error: 'Endpoint tidak dikenal: ' + action });
   }
 
   try {
     const result = allowedFunctions[action](Array.isArray(args) ? args : []);
-    return createJsonResponse({ ok: true, data: result });
+    return createJsonResponse(result);
   } catch (err) {
-    return createJsonResponse({ ok: false, message: err.message || String(err) });
+    return createJsonResponse({ __error: err.message || String(err) });
   }
 }
 
