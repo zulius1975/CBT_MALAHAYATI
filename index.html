@@ -2659,15 +2659,14 @@
     `;
 
     const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Bank_Soal_${filterMk === 'ALL' ? 'Semua_MK' : filterMk}_${filterJenis === 'ALL' ? 'Semua_Jenis' : filterJenis}.doc`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+const url = new URL(APPS_SCRIPT_WEBAPP_URL);
+url.searchParams.set("action", String(propName));
+url.searchParams.set("args", JSON.stringify(args));
+
+const res = await fetch(url.toString(), {
+  method: "GET",
+  redirect: "follow"
+});
 
   function modalAddSoal() {
     const validMk = adminData.mataKuliah.filter(m => String(m.KODE_MK).trim().toUpperCase() !== 'TOTAL');
