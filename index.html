@@ -884,6 +884,11 @@
           <option value="QUIZ">QUIZ</option>
           <option value="PENUGASAN">PENUGASAN</option>
         </select>
+        <label class="ui-cap-bold text-xs font-bold text-emerald-800 ml-2">Tampilan MK:</label>
+        <select id="filter-hasil-group-mode" onchange="renderHasilTable()" class="border rounded-lg px-3 py-1.5 text-sm font-bold text-center">
+          <option value="BY_MK">Dipisah per Mata Kuliah</option>
+          <option value="COMBINED">Gabung Semua Mata Kuliah</option>
+        </select>
       </div>
 
       <div class="subpanel-action-row">
@@ -895,27 +900,7 @@
         <button onclick="bulkDeleteHasil()" class="rounded-xl bg-rose-100 border-rose-300 text-rose-900 text-xs font-bold" title="Hapus Hasil per MK">♻️ Hapus Hasil per MK</button>
       </div>
 
-      <div class="dark-glass-panel w-full overflow-x-auto">
-        <table class="data-grid hasil-grid">
-          <thead>
-            <tr>
-              <th class="col-compact">NPM</th>
-              <th class="col-nama-wide">Nama Mahasiswa</th>
-              <th class="col-kelas">Kelas</th>
-              <th class="col-compact">MK</th>
-              <th class="col-compact">UTS (30%)</th>
-              <th class="col-compact">UAS (30%)</th>
-              <th class="col-compact">QUIZ</th>
-              <th class="col-compact">TUGAS</th>
-              <th class="col-sigma" title="Nilai Akhir">&sum;</th>
-              <th class="col-compact">Status</th>
-              <th class="col-compact">Langgar</th>
-              <th class="col-compact">Aksi</th>
-            </tr>
-          </thead>
-          <tbody id="tbody-hasil"></tbody>
-        </table>
-      </div>
+      <div id="hasil-container" class="space-y-6"></div>
     </section>
 
     <!-- TAB 7: PELANGGARAN -->
@@ -1004,63 +989,48 @@
 </div>
 
 <script>
-  // ================= KONFIGURASI JEMBATAN API (GITHUB PAGES <-> APPS SCRIPT) =================
-  // Ganti URL di bawah ini dengan Web App URL dari Google Apps Script (Deploy > Web App > /exec)
-  const APPS_SCRIPT_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwhjeNb7qhPxgDI530gc7tl69H0wglkEGYSLeLAsnJRD7rRWSB_QmtTmZkArF9PWLP4/exec";
+const APPS_SCRIPT_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwiqBeihb8TtrpJDukwI9MSOfu-P8nm-ngfH1VECxt0CKa57D6NV-fc7JVrf2QTHtHU/exec";
 
-  (function initGasBridge() {
-    const hasNativeGas = typeof window.google !== "undefined" &&
+  (function setupAppsScriptFetchBridge() {
+    const hasNativeBridge =
+      typeof window.google !== "undefined" &&
       window.google.script &&
-      window.google.script.run;
+      typeof window.google.script.run === "object";
 
-    if (hasNativeGas) return;
+    if (hasNativeBridge) return;
 
-    function createRunner(successHandler, failureHandler) {
+    function createRunner(successCb, failureCb) {
       return new Proxy({}, {
-        get(_, prop) {
-          if (prop === "withSuccessHandler") {
-            return (fn) => createRunner(fn, failureHandler);
+        get(_target, propName) {
+          if (propName === "withSuccessHandler") {
+            return (cb) => createRunner(cb, failureCb);
           }
-          if (prop === "withFailureHandler") {
-            return (fn) => createRunner(successHandler, fn);
+          if (propName === "withFailureHandler") {
+            return (cb) => createRunner(successCb, cb);
           }
-          return function(...args) {
-            if (!APPS_SCRIPT_WEBAPP_URL || APPS_SCRIPT_WEBAPP_URL.includes("GANTI_DENGAN_DEPLOYMENT_ID_ANDA")) {
-              const err = new Error("APPS_SCRIPT_WEBAPP_URL belum diisi pada index.html! Silakan isi URL Web App /exec dari Google Apps Script.");
-              console.error(err.message);
-              if (typeof failureHandler === "function") failureHandler(err);
-              return;
+          return async (...args) => {
+            try {
+              const res = await fetch(APPS_SCRIPT_WEBAPP_URL, {
+                method: "POST",
+                redirect: "follow",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify({ action: String(propName), args })
+              });
+              const text = await res.text();
+              let data;
+              try {
+                data = JSON.parse(text);
+              } catch (_e) {
+                throw new Error(text || `HTTP ${res.status}`);
+              }
+              if (data && data.__error) {
+                throw new Error(data.__error);
+              }
+              if (typeof successCb === "function") successCb(data);
+            } catch (err) {
+              console.error("Fetch Bridge Error [" + String(propName) + "]:", err);
+              if (typeof failureCb === "function") failureCb(err);
             }
-
-            fetch(APPS_SCRIPT_WEBAPP_URL, {
-              method: "POST",
-              headers: {
-                "Content-Type": "text/plain;charset=utf-8"
-              },
-              body: JSON.stringify({
-                action: String(prop),
-                args: args
-              })
-            })
-            .then(async (response) => {
-              if (!response.ok) {
-                throw new Error("HTTP Error " + response.status + " saat menghubungi Web App Apps Script.");
-              }
-              const json = await response.json();
-              if (json && json.ok === false) {
-                throw new Error(json.message || "Terjadi kesalahan pada server Apps Script.");
-              }
-              const payload = (json && Object.prototype.hasOwnProperty.call(json, "data")) ? json.data : json;
-              if (typeof successHandler === "function") {
-                successHandler(payload);
-              }
-            })
-            .catch((err) => {
-              console.error("Fetch Bridge Error [" + String(prop) + "]:", err);
-              if (typeof failureHandler === "function") {
-                failureHandler(err);
-              }
-            });
           };
         }
       });
@@ -1070,9 +1040,6 @@
     window.google.script = window.google.script || {};
     window.google.script.run = createRunner(null, null);
   })();
-</script>
-
-<script>
   // ==================== STATE GLOBAL ====================
   let currentUser = null;
   let availableMK = [];
@@ -3221,7 +3188,15 @@
     });
   }
 
-  // --- TABLE: HASIL ---
+  // --- TABLE: HASIL (DIPISAH PER MATA KULIAH UNTUK MAHASISWA YANG MENGAMBIL 2-3 MK) ---
+  function getMkNameByCode(kodeMk) {
+    const code = String(kodeMk || '').trim().toUpperCase();
+    const found = (adminData.mataKuliah || []).find(
+      m => String(m.KODE_MK || '').trim().toUpperCase() === code
+    );
+    return found ? String(found.NAMA_MK || '').trim() : '';
+  }
+
   function getMergedHasilRows(fMk = 'ALL', fKelas = 'ALL', fJenis = 'ALL') {
     const filteredMhs = adminData.mahasiswa.filter(m =>
       fKelas === 'ALL' || String(m.KELAS).trim().toUpperCase() === fKelas
@@ -3259,6 +3234,7 @@
           const weightedScore = computeWeightedScore(grp.scores);
           const fallbackScore = Number(latest.NILAI ?? 0);
           const finalDisplayScore = weightedScore !== null ? weightedScore : fallbackScore;
+          const namaMk = getMkNameByCode(grp.kodeMk);
 
           rows.push({
             hasHasil: true,
@@ -3267,6 +3243,7 @@
             NAMA: m.NAMA ?? '-',
             KELAS: latest.KELAS ?? m.KELAS ?? '-',
             KODE_MK: grp.kodeMk,
+            NAMA_MK: namaMk || grp.kodeMk,
             UTS: grp.scores.UTS !== null ? grp.scores.UTS : '-',
             UAS: grp.scores.UAS !== null ? grp.scores.UAS : '-',
             QUIZ: grp.scores.QUIZ !== null ? grp.scores.QUIZ : '-',
@@ -3284,6 +3261,7 @@
           NAMA: m.NAMA ?? '-',
           KELAS: m.KELAS ?? '-',
           KODE_MK: '-',
+          NAMA_MK: 'BELUM ADA UJIAN',
           UTS: '-',
           UAS: '-',
           QUIZ: '-',
@@ -3298,38 +3276,116 @@
     return rows;
   }
 
+  function buildHasilTableHtml(rows, tableTitle = '', badgeInfo = '') {
+    const headerBanner = tableTitle
+      ? `<div class="px-4 py-2.5 bg-slate-100 border-b-2 border-slate-300 flex flex-wrap items-center justify-between gap-2">
+           <span class="ui-cap-bold text-xs font-extrabold text-emerald-900">📚 ${escapeHtml(tableTitle)}</span>
+           <span class="ui-cap-bold text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900">${escapeHtml(badgeInfo || `${rows.length} Mahasiswa`)}</span>
+         </div>`
+      : '';
+
+    const bodyHtml = rows.length === 0
+      ? `<tr><td colspan="12" class="p-6 text-slate-500">Belum ada data mahasiswa / nilai ujian.</td></tr>`
+      : rows.map(h => {
+          const aksiHtml = h.hasHasil
+            ? `<button onclick="adminDeleteHasil('one', ${h._hasilRowIndex})" class="px-1.5 py-0.5 rounded-lg bg-rose-100 border-rose-300 text-rose-900 text-[11px] font-bold" title="Hapus">♻️</button>`
+            : `<span class="text-xs text-slate-400">-</span>`;
+
+          return `
+            <tr>
+              <td class="col-compact cell-left font-mono">${escapeHtml(h.NPM)}</td>
+              <td class="col-nama-wide cell-left font-bold">${escapeHtml(h.NAMA)}</td>
+              <td class="col-kelas font-bold">${escapeHtml(h.KELAS)}</td>
+              <td class="col-compact font-bold text-emerald-700">${escapeHtml(h.KODE_MK)}</td>
+              <td class="col-compact font-bold text-sky-800">${escapeHtml(h.UTS)}</td>
+              <td class="col-compact font-bold text-violet-800">${escapeHtml(h.UAS)}</td>
+              <td class="col-compact font-bold text-amber-800">${escapeHtml(h.QUIZ)}</td>
+              <td class="col-compact font-bold text-cyan-800">${escapeHtml(h.PENUGASAN)}</td>
+              <td class="col-sigma font-extrabold text-slate-900">${escapeHtml(h.NILAI)}</td>
+              <td class="col-compact">${formatHasilStatusSymbol(h)}</td>
+              <td class="col-compact font-bold">${escapeHtml(h.PELANGGARAN)}</td>
+              <td class="col-compact">${aksiHtml}</td>
+            </tr>`;
+        }).join('');
+
+    return `
+      <div class="dark-glass-panel w-full overflow-x-auto">
+        ${headerBanner}
+        <table class="data-grid hasil-grid">
+          <thead>
+            <tr>
+              <th class="col-compact">NPM</th>
+              <th class="col-nama-wide">Nama Mahasiswa</th>
+              <th class="col-kelas">Kelas</th>
+              <th class="col-compact">MK</th>
+              <th class="col-compact">UTS (30%)</th>
+              <th class="col-compact">UAS (30%)</th>
+              <th class="col-compact">QUIZ</th>
+              <th class="col-compact">TUGAS</th>
+              <th class="col-sigma" title="Nilai Akhir">&sum;</th>
+              <th class="col-compact">Status</th>
+              <th class="col-compact">Langgar</th>
+              <th class="col-compact">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>${bodyHtml}</tbody>
+        </table>
+      </div>
+    `;
+  }
+
   function renderHasilTable() {
     const fMk = document.getElementById('filter-hasil-mk').value || 'ALL';
     const fKelas = document.getElementById('filter-hasil-kelas').value || 'ALL';
     const fJenis = document.getElementById('filter-hasil-jenis')?.value || 'ALL';
+    const groupMode = document.getElementById('filter-hasil-group-mode')?.value || 'BY_MK';
     const rows = getMergedHasilRows(fMk, fKelas, fJenis);
-    const tbody = document.getElementById('tbody-hasil');
+    const container = document.getElementById('hasil-container');
+    if (!container) return;
 
     if (rows.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="12" class="p-6 text-slate-500">Belum ada data mahasiswa / nilai ujian.</td></tr>`;
+      container.innerHTML = buildHasilTableHtml([]);
       return;
     }
 
-    tbody.innerHTML = rows.map(h => {
-      const aksiHtml = h.hasHasil
-        ? `<button onclick="adminDeleteHasil('one', ${h._hasilRowIndex})" class="px-1.5 py-0.5 rounded-lg bg-rose-100 border-rose-300 text-rose-900 text-[11px] font-bold" title="Hapus">♻️</button>`
-        : `<span class="text-xs text-slate-400">-</span>`;
+    if (groupMode === 'COMBINED' || fMk !== 'ALL') {
+      const mkTitle = fMk !== 'ALL'
+        ? `${fMk}${getMkNameByCode(fMk) ? ' — ' + getMkNameByCode(fMk) : ''}`
+        : '';
+      container.innerHTML = buildHasilTableHtml(rows, mkTitle, `${rows.length} Peserta`);
+      return;
+    }
 
-      return `
-        <tr>
-          <td class="col-compact cell-left font-mono">${h.NPM}</td>
-          <td class="col-nama-wide cell-left font-bold">${h.NAMA}</td>
-          <td class="col-kelas font-bold">${h.KELAS}</td>
-          <td class="col-compact font-bold text-emerald-700">${h.KODE_MK}</td>
-          <td class="col-compact font-bold text-sky-800">${h.UTS}</td>
-          <td class="col-compact font-bold text-violet-800">${h.UAS}</td>
-          <td class="col-compact font-bold text-amber-800">${h.QUIZ}</td>
-          <td class="col-compact font-bold text-cyan-800">${h.PENUGASAN}</td>
-          <td class="col-sigma font-extrabold text-slate-900">${h.NILAI}</td>
-          <td class="col-compact">${formatHasilStatusSymbol(h)}</td>
-          <td class="col-compact font-bold">${h.PELANGGARAN}</td>
-          <td class="col-compact">${aksiHtml}</td>
-        </tr>`;
+    // Pisahkan hasil ujian berdasarkan masing-masing Mata Kuliah (untuk mahasiswa yang mengambil 2-3 MK)
+    const groupedByMk = {};
+    const validMkOrder = (adminData.mataKuliah || [])
+      .map(m => String(m.KODE_MK || '').trim().toUpperCase())
+      .filter(k => k && k !== 'TOTAL');
+
+    rows.forEach(r => {
+      const mkKey = String(r.KODE_MK || '-').trim().toUpperCase();
+      if (!groupedByMk[mkKey]) groupedByMk[mkKey] = [];
+      groupedByMk[mkKey].push(r);
+    });
+
+    const allKeys = Object.keys(groupedByMk).sort((a, b) => {
+      if (a === '-') return 1;
+      if (b === '-') return -1;
+      const idxA = validMkOrder.indexOf(a);
+      const idxB = validMkOrder.indexOf(b);
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+      if (idxA !== -1) return -1;
+      if (idxB !== -1) return 1;
+      return a.localeCompare(b);
+    });
+
+    container.innerHTML = allKeys.map(mkKey => {
+      const mkRows = groupedByMk[mkKey];
+      const namaMk = mkKey === '-' ? 'BELUM MENGIKUTI UJIAN MATA KULIAH MANAPUN' : getMkNameByCode(mkKey);
+      const titleLabel = mkKey === '-'
+        ? 'BELUM ADA UJIAN'
+        : `${mkKey}${namaMk ? ' — ' + namaMk : ''}`;
+      return buildHasilTableHtml(mkRows, titleLabel, `${mkRows.length} Mahasiswa`);
     }).join('');
   }
 
@@ -3351,11 +3407,22 @@
     const fMk = document.getElementById('filter-hasil-mk').value || 'ALL';
     const fKelas = document.getElementById('filter-hasil-kelas').value || 'ALL';
     const fJenis = document.getElementById('filter-hasil-jenis')?.value || 'ALL';
-    const clean = getMergedHasilRows(fMk, fKelas, fJenis).map(({ hasHasil, _hasilRowIndex, ...rest }) => rest);
-    const ws = XLSX.utils.json_to_sheet(clean);
+    const allRows = getMergedHasilRows(fMk, fKelas, fJenis).map(({ hasHasil, _hasilRowIndex, ...rest }) => rest);
+
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Hasil_Ujian');
-    XLSX.writeFile(wb, 'Rekap_Hasil_Ujian_CBT.xlsx');
+    const wsAll = XLSX.utils.json_to_sheet(allRows);
+    XLSX.utils.book_append_sheet(wb, wsAll, 'Semua_MK');
+
+    // Buat sheet terpisah per Mata Kuliah di Excel agar nilai tiap MK terpisah rapi
+    const mkCodes = [...new Set(allRows.map(r => String(r.KODE_MK || '').trim()).filter(k => k && k !== '-'))];
+    mkCodes.forEach((mkCode, idx) => {
+      const mkRows = allRows.filter(r => String(r.KODE_MK || '').trim() === mkCode);
+      const safeSheetName = mkCode.replace(/[\\/?*[\]:]/g, '_').slice(0, 31) || `MK_${idx + 1}`;
+      const wsMk = XLSX.utils.json_to_sheet(mkRows);
+      XLSX.utils.book_append_sheet(wb, wsMk, safeSheetName);
+    });
+
+    XLSX.writeFile(wb, 'Rekap_Hasil_Ujian_Per_MK_CBT.xlsx');
   }
 
   // --- TABLE: PELANGGARAN ---
