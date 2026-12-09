@@ -146,17 +146,15 @@ function getSubjectViolationStatus(npm, kodeMk, maxBlokirOverride, pelanggaranLi
   };
 }
 
-// Contoh pemformatan tanggal di Kode.gs agar tidak bergeser ke UTC:
-function formatTanggalJakarta_(val) {
-  if (!val) return "";
+// Helper: Normalisasi string waktu menjadi HH:mm
+function normalizeTimeHHmm(val, tz) {
   if (val instanceof Date) {
-    return Utilities.formatDate(val, "Asia/Jakarta", "yyyy-MM-dd");
+    return Utilities.formatDate(val, tz, 'HH:mm');
   }
-  var str = String(val).trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
-  var d = new Date(str);
-  if (!isNaN(d.getTime())) {
-    return Utilities.formatDate(d, "Asia/Jakarta", "yyyy-MM-dd");
+  const str = String(val || '').trim();
+  const match = str.match(/^(\d{1,2}):(\d{2})/);
+  if (match) {
+    return `${String(match[1]).padStart(2, '0')}:${match[2]}`;
   }
   return str;
 }
@@ -271,7 +269,7 @@ function getSheetData(sheetName) {
   if (data.length <= headerIdx + 1) return [];
 
   const headers = data[headerIdx].map(h => String(h).trim());
-  const tz = Session.getScriptTimeZone();
+  const tz = SS.getSpreadsheetTimeZone() || 'Asia/Jakarta';
   const results = [];
 
   for (let r = headerIdx + 1; r < data.length; r++) {
@@ -388,7 +386,7 @@ function saveStudentAssignmentGroup(payload) {
   });
 
   const sheet = getOrCreateGroupSheet();
-  const tz = Session.getScriptTimeZone();
+  const tz = SS.getSpreadsheetTimeZone() || 'Asia/Jakarta';
   const timestamp = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss');
 
   const anggotaNpmStr = resolvedMembers.map(x => x.NPM).join(', ');
@@ -498,15 +496,15 @@ function validateExamAccess(npm, kodeMk, tokenInput, jenisUjianInput) {
     return { status: 'error', message: 'Jadwal ujian untuk mata kuliah dan kelas Anda belum diatur oleh Admin.' };
   }
 
-  const tz = Session.getScriptTimeZone();
+  const tz = SS.getSpreadsheetTimeZone() || 'Asia/Jakarta';
   const jadwal = jadwalList[0];
-  const tglStr = String(jadwal.TANGGAL).trim();
+  const tglStr = String(jadwal.TANGGAL).trim().slice(0, 10);
   const mulaiStr = normalizeTimeHHmm(jadwal.WAKTU_MULAI, tz);
   const selesaiStr = normalizeTimeHHmm(jadwal.WAKTU_SELESAI, tz);
 
   const now = new Date();
-  const startTime = new Date(`${tglStr}T${mulaiStr}:00`);
-  const endTime = new Date(`${tglStr}T${selesaiStr}:00`);
+  const startTime = new Date(`${tglStr}T${mulaiStr}:00+07:00`);
+  const endTime = new Date(`${tglStr}T${selesaiStr}:00+07:00`);
   const infoWaktu = `${tglStr} Pukul ${mulaiStr} - ${selesaiStr} WIB`;
 
   if (now < startTime) {
@@ -591,7 +589,7 @@ function recordViolation(npm, nama, kelas, kodeMk, jenisPelanggaran) {
   const count = prevStatus.count + 1;
   const isBlocked = count > maxBlokir;
 
-  const tz = Session.getScriptTimeZone();
+  const tz = SS.getSpreadsheetTimeZone() || 'Asia/Jakarta';
   const timestamp = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss');
 
   sheetPel.appendRow([timestamp, npm, nama, kelas, cleanMk, jenisPelanggaran, count]);
@@ -667,7 +665,7 @@ function submitExam(payload) {
     }
   });
 
-  const tz = Session.getScriptTimeZone();
+  const tz = SS.getSpreadsheetTimeZone() || 'Asia/Jakarta';
   const timestamp = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss');
   const mkLabelHasil = cleanJenis ? `${cleanMk} [${cleanJenis}]` : cleanMk;
 
@@ -785,7 +783,7 @@ function saveEssayGradeByAdmin(payload) {
   const sheetHasil = SS.getSheetByName('HASIL');
   const hData = sheetHasil.getDataRange().getValues();
   const hHeaderIdx = getHeaderRowIndex(hData);
-  const tz = Session.getScriptTimeZone();
+  const tz = SS.getSpreadsheetTimeZone() || 'Asia/Jakarta';
   const timestamp = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss');
   const mkLabel = `${cleanMk} [${cleanJenis}]`;
 
@@ -875,7 +873,7 @@ function saveGroupAssignmentScore(payload) {
 
   const sheetHasil = SS.getSheetByName('HASIL');
   const sheetMhs = SS.getSheetByName('MAHASISWA');
-  const tz = Session.getScriptTimeZone();
+  const tz = SS.getSpreadsheetTimeZone() || 'Asia/Jakarta';
   const timestamp = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss');
   const mkLabel = `${cleanMk} [PENUGASAN]`;
 
@@ -1167,13 +1165,16 @@ function saveJadwal(kodeMk, kelas, tanggal, waktuMulai, waktuSelesai, jenisUjian
     ? String(jenisUjian).trim().toUpperCase()
     : 'UTS';
   const mkLabel = `${cleanMk} [${cleanJenis}]`;
+  const cleanTgl = String(tanggal || '').trim();
+  const cleanMulai = normalizeTimeHHmm(waktuMulai, 'Asia/Jakarta');
+  const cleanSelesai = normalizeTimeHHmm(waktuSelesai, 'Asia/Jakarta');
   sheet.appendRow([
     id,
     mkLabel,
     String(kelas || 'SEMUA').trim().toUpperCase(),
-    String(tanggal || '').trim(),
-    String(waktuMulai || '').trim(),
-    String(waktuSelesai || '').trim()
+    cleanTgl ? `'${cleanTgl}` : '',
+    cleanMulai ? `'${cleanMulai}` : '',
+    cleanSelesai ? `'${cleanSelesai}` : ''
   ]);
   return getAdminDashboardData();
 }
