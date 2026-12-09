@@ -65,7 +65,6 @@
       body { display: none !important; }
     }
 
-    /* Logo Transparan Tanpa Background dan Tanpa Kotak */
     .logo-unmal-clean {
       background: transparent !important;
       border: none !important;
@@ -74,7 +73,6 @@
       outline: none !important;
     }
 
-    /* Tombol & Label Bar di Luar & Dalam Panel: Huruf Besar Semua, Center, Bold, Garis Tebal */
     button,
     label.btn-box,
     .swal2-popup button {
@@ -114,7 +112,6 @@
       box-shadow: none;
     }
 
-    /* Distribusi Tombol Setelah Sub-Panel: Rata Atas-Bawah & Seragam */
     .subpanel-action-row {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
@@ -130,7 +127,6 @@
       padding: 0.6rem 0.85rem;
     }
 
-    /* ==================== ADMIN: PANEL KIRI TETAP + AREA KANAN PUTIH CERAH ==================== */
     #view-admin {
       background: #ffffff;
       color: #0f172a;
@@ -183,7 +179,6 @@
       box-shadow: 0 18px 34px -10px rgba(15, 23, 42, 0.15);
     }
 
-    /* Bar / Tombol Navigasi Admin: Center, Bold, Pastel & Glassmorphism */
     .admin-nav {
       width: 100%;
       justify-content: center !important;
@@ -242,7 +237,6 @@
       transform: translateY(-1px);
     }
 
-    /* Input & Select di Area Kanan Admin Putih Cerah */
     .admin-right-main select,
     .admin-right-main input[type="date"],
     .admin-right-main input[type="time"],
@@ -260,7 +254,6 @@
       color: #0f172a;
     }
 
-    /* Tombol Aksi Pastel di Area Kanan Putih Cerah */
     .admin-right-main button,
     .admin-right-main label.btn-box {
       box-shadow: 0 6px 16px -6px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.7);
@@ -270,7 +263,6 @@
       box-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.22);
     }
 
-    /* Tabel Putih Cerah: Ukuran Menyesuaikan Isi Kolom, Garis Pemisah Tebal */
     table.data-grid {
       width: auto;
       min-width: 100%;
@@ -773,9 +765,9 @@
 
       <div class="dark-glass-panel p-4 flex flex-wrap items-center justify-center gap-3">
         <label class="ui-cap-bold text-xs font-bold text-amber-800">Filter Mata Kuliah:</label>
-        <select id="filter-soal-mk" onchange="renderSoalTable()" class="border rounded-lg px-3 py-1.5 text-sm font-bold text-center"></select>
+        <select id="filter-soal-mk" onchange="onSoalFilterChanged()" class="border rounded-lg px-3 py-1.5 text-sm font-bold text-center"></select>
         <label class="ui-cap-bold text-xs font-bold text-amber-800 ml-2">Filter Jenis Ujian:</label>
-        <select id="filter-soal-jenis" onchange="renderSoalTable()" class="border rounded-lg px-3 py-1.5 text-sm font-bold text-center">
+        <select id="filter-soal-jenis" onchange="onSoalFilterChanged()" class="border rounded-lg px-3 py-1.5 text-sm font-bold text-center">
           <option value="ALL">Semua Jenis (UTS/UAS/QUIZ/PENUGASAN)</option>
           <option value="UTS">UTS</option>
           <option value="UAS">UAS</option>
@@ -784,10 +776,60 @@
         </select>
       </div>
 
+      <!-- PANEL PEMILIHAN SOAL BAHAN UJIAN (MISAL: 40 DARI 100 SOAL) -->
+      <div class="dark-glass-panel p-5 space-y-4 border-amber-300">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-amber-900">Pengaturan Bahan Ujian per Mata Kuliah & Jenis Ujian</h3>
+            <p class="text-xs text-slate-600 font-semibold mt-0.5">
+              Pilih mata kuliah & jenis ujian di atas untuk menentukan apakah ujian memakai seluruh bank soal, hanya soal yang dicentang, atau acak sejumlah soal tertentu (misal 40 dari 100 soal).
+            </p>
+          </div>
+          <span id="soal-selection-counter" class="ui-cap-bold px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-xs font-extrabold">
+            Pilih MK & Jenis Ujian Spesifik
+          </span>
+        </div>
+
+        <div id="soal-selection-disabled-hint" class="text-center text-xs font-bold text-slate-600 py-2">
+          Silakan pilih <strong>Mata Kuliah spesifik</strong> dan <strong>Jenis Ujian spesifik (UTS / UAS / QUIZ / PENUGASAN)</strong> pada filter di atas untuk mengatur jumlah atau memilih soal bahan ujian.
+        </div>
+
+        <div id="soal-selection-controls" class="hidden space-y-3">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+            <div>
+              <label class="ui-cap-bold block text-center text-[11px] font-bold text-slate-700 mb-1">Mode Bahan Ujian</label>
+              <select id="soal-pick-mode" onchange="onSoalPickModeChange()" class="w-full border rounded-xl px-3 py-2 text-xs font-bold text-center">
+                <option value="ALL">Gunakan Semua Soal Bank Soal</option>
+                <option value="SELECTED">Hanya Soal yang Dicentang (Manual)</option>
+                <option value="RANDOM_N">Acak Otomatis Sebanyak N Soal</option>
+              </select>
+            </div>
+            <div>
+              <label class="ui-cap-bold block text-center text-[11px] font-bold text-slate-700 mb-1">Jumlah Soal Digunakan (Misal: 40)</label>
+              <input type="number" id="soal-pick-count" min="1" max="500" value="40" class="w-full border rounded-xl px-3 py-2 text-xs font-bold text-center">
+            </div>
+            <div class="flex flex-wrap gap-2 justify-center">
+              <button type="button" onclick="pickRandomSoalCheckboxes()" class="px-3 py-2 rounded-xl bg-sky-100 hover:bg-sky-200 border-sky-300 text-sky-900 text-xs font-bold">
+                Acak & Centang N Soal
+              </button>
+              <button type="button" onclick="clearSoalCheckboxes()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800 text-xs font-bold">
+                Kosongkan Centang
+              </button>
+              <button type="button" onclick="saveCurrentSoalBlueprint()" class="px-4 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 border-emerald-300 text-emerald-900 text-xs font-extrabold">
+                Simpan Pengaturan Soal
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="dark-glass-panel w-full overflow-x-auto">
         <table class="data-grid text-xs md:text-sm">
           <thead class="text-xs">
             <tr>
+              <th class="p-2.5 col-compact">
+                <input type="checkbox" id="check-all-soal-bahan" onchange="toggleAllVisibleSoalCheckboxes(this.checked)" class="w-4 h-4 accent-emerald-600 cursor-pointer" title="Centang / Lepas Semua Soal Terlihat">
+              </th>
               <th class="p-2.5 col-compact">ID Soal</th>
               <th class="p-2.5 col-compact">Kode MK</th>
               <th class="p-2.5 col-compact">Jenis</th>
@@ -883,6 +925,12 @@
           <option value="UAS">UAS</option>
           <option value="QUIZ">QUIZ</option>
           <option value="PENUGASAN">PENUGASAN</option>
+        </select>
+        <label class="ui-cap-bold text-xs font-bold text-emerald-800 ml-2">Status Peserta:</label>
+        <select id="filter-hasil-status" onchange="renderHasilTable()" class="border rounded-lg px-3 py-1.5 text-sm font-bold text-center">
+          <option value="ALL">Semua (Sudah & Belum Ujian)</option>
+          <option value="SUDAH">Sudah Ujian Saja</option>
+          <option value="BELUM">Belum Ujian Saja</option>
         </select>
         <label class="ui-cap-bold text-xs font-bold text-emerald-800 ml-2">Tampilan MK:</label>
         <select id="filter-hasil-group-mode" onchange="renderHasilTable()" class="border rounded-lg px-3 py-1.5 text-sm font-bold text-center">
@@ -989,7 +1037,7 @@
 </div>
 
 <script>
-  const APPS_SCRIPT_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxFgEylUAJImfK4c6-RwQL-bID-_mwnB3ZR3udppkpxbJ-z2a9tOjNi6nZ52QeAVFq9/exec";
+  const APPS_SCRIPT_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwiqBeihb8TtrpJDukwI9MSOfu-P8nm-ngfH1VECxt0CKa57D6NV-fc7JVrf2QTHtHU/exec";
 
   (function setupAppsScriptFetchBridge() {
     const hasNativeBridge =
@@ -1060,23 +1108,73 @@
   let isSubmitting = false;
   let isAdminSession = false;
 
-  // Guard anti-false-positive untuk perangkat HP (jeda transisi & anti-ganda)
   let ignoreViolationUntil = 0;
   let lastViolationAt = 0;
   let isHandlingViolation = false;
 
   const EXAM_CATEGORIES = ['UTS', 'UAS', 'QUIZ', 'PENUGASAN'];
 
-  // Penyimpanan batas blokir per MK & status blokir mahasiswa per MK
   const MK_BLOCK_LIMIT_STORAGE_KEY = 'CBT_UNMAL_MK_BLOCK_LIMITS_V1';
   const MK_DEFAULT_LIMIT_STORAGE_KEY = 'CBT_UNMAL_DEFAULT_BLOCK_LIMIT_V1';
   const MK_STUDENT_BLOCK_STORAGE_KEY = 'CBT_UNMAL_STUDENT_MK_BLOCKS_V1';
+  const EXAM_SOAL_BLUEPRINT_STORAGE_KEY = 'CBT_UNMAL_EXAM_SOAL_BLUEPRINT_V1';
 
   let adminData = {
     mahasiswa: [], mataKuliah: [], soal: [], jadwal: [], hasil: [], pelanggaran: [], pengaturan: [], kelompokTugas: [], jawabanEssay: []
   };
   let charts = {};
+  let tempSelectedSoalIds = new Set();
 
+  // ==================== KONFIGURASI PEMILIHAN SOAL BAHAN UJIAN ====================
+  function getExamSoalBlueprints() {
+    try {
+      return JSON.parse(localStorage.getItem(EXAM_SOAL_BLUEPRINT_STORAGE_KEY) || '{}') || {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveExamSoalBlueprints(obj) {
+    localStorage.setItem(EXAM_SOAL_BLUEPRINT_STORAGE_KEY, JSON.stringify(obj || {}));
+  }
+
+  function getBlueprintKey(kodeMk, jenisUjian) {
+    return `${String(kodeMk || '').trim().toUpperCase()}__${String(jenisUjian || 'UTS').trim().toUpperCase()}`;
+  }
+
+  function getBlueprintFor(kodeMk, jenisUjian) {
+    const all = getExamSoalBlueprints();
+    return all[getBlueprintKey(kodeMk, jenisUjian)] || { mode: 'ALL', count: 0, selectedIds: [] };
+  }
+
+  function shuffleArrayCopy(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function applyBlueprintToSoalList(soalList, kodeMk, jenisUjian) {
+    const bp = getBlueprintFor(kodeMk, jenisUjian);
+    if (!bp || bp.mode === 'ALL') return soalList;
+
+    if (bp.mode === 'SELECTED' && Array.isArray(bp.selectedIds) && bp.selectedIds.length > 0) {
+      const idSet = new Set(bp.selectedIds.map(id => String(id).trim()));
+      const picked = soalList.filter(q => idSet.has(String(q.ID_SOAL || '').trim()));
+      return picked.length > 0 ? picked : soalList;
+    }
+
+    if (bp.mode === 'RANDOM_N' && Number(bp.count) > 0) {
+      const n = Math.min(soalList.length, Math.max(1, Number(bp.count)));
+      return shuffleArrayCopy(soalList).slice(0, n);
+    }
+
+    return soalList;
+  }
+
+  // ==================== PENGATURAN BATAS BLOKIR PER MK ====================
   function getDefaultMaxBlock() {
     const saved = Number(localStorage.getItem(MK_DEFAULT_LIMIT_STORAGE_KEY));
     return (!Number.isNaN(saved) && saved >= 1) ? saved : 5;
@@ -1684,13 +1782,16 @@
           const meta = parseSoalMeta(q);
           return meta.kategori === jenisUjian;
         });
-        examQuestions = (filteredSoal.length > 0 ? filteredSoal : allSoal).map(q => {
+        const baseCategorySoal = (filteredSoal.length > 0 ? filteredSoal : allSoal).map(q => {
           const meta = parseSoalMeta(q);
           return Object.assign({}, q, {
             KATEGORI_UJIAN: meta.kategori,
             JENIS_SOAL: meta.formatSoal
           });
         });
+
+        // Terapkan pilihan soal bahan ujian (misal 40 dari 100 soal yang dipilih Admin)
+        examQuestions = applyBlueprintToSoalList(baseCategorySoal, kodeMk, jenisUjian);
 
         if (examQuestions.length === 0) {
           document.getElementById('prep-alert-msg').innerText = `Belum tersedia soal untuk ${kodeMk} (${jenisUjian}).`;
@@ -2035,6 +2136,7 @@
     renderDashboardStats();
     renderMahasiswaTable();
     renderMatkulTable();
+    syncSoalBlueprintEditorFromFilter();
     renderSoalTable();
     renderJadwalTable();
     renderHasilTable();
@@ -2403,26 +2505,185 @@
     reader.readAsBinaryString(file);
   }
 
-  // --- TABLE: SOAL ---
-  function renderSoalTable() {
-    const filterMk = document.getElementById('filter-soal-mk').value || 'ALL';
+  // --- TABLE & PENGATURAN BAHAN UJIAN: SOAL ---
+  function getFilteredSoalRows() {
+    const filterMk = document.getElementById('filter-soal-mk')?.value || 'ALL';
     const filterJenis = document.getElementById('filter-soal-jenis')?.value || 'ALL';
-    const rows = adminData.soal.filter(s => {
-      const mkMatch = filterMk === 'ALL' || String(s.KODE_MK) === filterMk;
+    return adminData.soal.filter(s => {
+      const mkMatch = filterMk === 'ALL' || String(s.KODE_MK).trim().toUpperCase() === filterMk.toUpperCase();
       const meta = parseSoalMeta(s);
       const jenisMatch = filterJenis === 'ALL' || meta.kategori === filterJenis;
       return mkMatch && jenisMatch;
     });
+  }
+
+  function onSoalFilterChanged() {
+    syncSoalBlueprintEditorFromFilter();
+    renderSoalTable();
+  }
+
+  function syncSoalBlueprintEditorFromFilter() {
+    const filterMk = document.getElementById('filter-soal-mk')?.value || 'ALL';
+    const filterJenis = document.getElementById('filter-soal-jenis')?.value || 'ALL';
+    const hintEl = document.getElementById('soal-selection-disabled-hint');
+    const ctrlEl = document.getElementById('soal-selection-controls');
+    const counterEl = document.getElementById('soal-selection-counter');
+    if (!hintEl || !ctrlEl || !counterEl) return;
+
+    const visibleRows = getFilteredSoalRows();
+    if (filterMk === 'ALL' || filterJenis === 'ALL') {
+      hintEl.classList.remove('hidden');
+      ctrlEl.classList.add('hidden');
+      tempSelectedSoalIds = new Set();
+      counterEl.innerText = `Bank Soal Terlihat: ${visibleRows.length} Soal`;
+      return;
+    }
+
+    hintEl.classList.add('hidden');
+    ctrlEl.classList.remove('hidden');
+
+    const bp = getBlueprintFor(filterMk, filterJenis);
+    const modeEl = document.getElementById('soal-pick-mode');
+    const countEl = document.getElementById('soal-pick-count');
+    if (modeEl) modeEl.value = bp.mode || 'ALL';
+    if (countEl) {
+      countEl.value = bp.count > 0 ? bp.count : Math.min(40, Math.max(1, visibleRows.length));
+    }
+
+    tempSelectedSoalIds = new Set((bp.selectedIds || []).map(x => String(x).trim()));
+    updateSoalSelectionCounter();
+  }
+
+  function onSoalPickModeChange() {
+    updateSoalSelectionCounter();
+    renderSoalTable();
+  }
+
+  function updateSoalSelectionCounter() {
+    const filterMk = document.getElementById('filter-soal-mk')?.value || 'ALL';
+    const filterJenis = document.getElementById('filter-soal-jenis')?.value || 'ALL';
+    const counterEl = document.getElementById('soal-selection-counter');
+    if (!counterEl) return;
+
+    const visibleRows = getFilteredSoalRows();
+    if (filterMk === 'ALL' || filterJenis === 'ALL') {
+      counterEl.innerText = `Bank Soal Terlihat: ${visibleRows.length} Soal`;
+      return;
+    }
+
+    const mode = document.getElementById('soal-pick-mode')?.value || 'ALL';
+    const countVal = Math.min(visibleRows.length, Math.max(1, Number(document.getElementById('soal-pick-count')?.value) || 1));
+
+    if (mode === 'ALL') {
+      counterEl.innerText = `${filterMk} (${filterJenis}): Semua (${visibleRows.length} Soal)`;
+    } else if (mode === 'SELECTED') {
+      const validIds = new Set(visibleRows.map(r => String(r.ID_SOAL || '').trim()));
+      const selectedCount = [...tempSelectedSoalIds].filter(id => validIds.has(id)).length;
+      counterEl.innerText = `${filterMk} (${filterJenis}): ${selectedCount} / ${visibleRows.length} Soal Dicentang`;
+    } else if (mode === 'RANDOM_N') {
+      counterEl.innerText = `${filterMk} (${filterJenis}): Acak ${countVal} dari ${visibleRows.length} Soal`;
+    }
+  }
+
+  function toggleSingleSoalCheckbox(idSoal, checked) {
+    const cleanId = String(idSoal || '').trim();
+    if (!cleanId) return;
+    if (checked) tempSelectedSoalIds.add(cleanId);
+    else tempSelectedSoalIds.delete(cleanId);
+
+    const modeEl = document.getElementById('soal-pick-mode');
+    if (modeEl && modeEl.value === 'ALL') {
+      modeEl.value = 'SELECTED';
+    }
+    updateSoalSelectionCounter();
+  }
+
+  function toggleAllVisibleSoalCheckboxes(checked) {
+    const visibleRows = getFilteredSoalRows();
+    visibleRows.forEach(s => {
+      const cleanId = String(s.ID_SOAL || '').trim();
+      if (!cleanId) return;
+      if (checked) tempSelectedSoalIds.add(cleanId);
+      else tempSelectedSoalIds.delete(cleanId);
+    });
+    const modeEl = document.getElementById('soal-pick-mode');
+    if (checked && modeEl && modeEl.value === 'ALL') {
+      modeEl.value = 'SELECTED';
+    }
+    updateSoalSelectionCounter();
+    renderSoalTable();
+  }
+
+  function pickRandomSoalCheckboxes() {
+    const visibleRows = getFilteredSoalRows();
+    if (visibleRows.length === 0) return;
+    const reqCount = Math.min(visibleRows.length, Math.max(1, Number(document.getElementById('soal-pick-count')?.value) || 40));
+    const picked = shuffleArrayCopy(visibleRows).slice(0, reqCount);
+    tempSelectedSoalIds = new Set(picked.map(s => String(s.ID_SOAL || '').trim()));
+
+    const modeEl = document.getElementById('soal-pick-mode');
+    if (modeEl) modeEl.value = 'SELECTED';
+    updateSoalSelectionCounter();
+    renderSoalTable();
+  }
+
+  function clearSoalCheckboxes() {
+    tempSelectedSoalIds = new Set();
+    updateSoalSelectionCounter();
+    renderSoalTable();
+  }
+
+  function saveCurrentSoalBlueprint() {
+    const filterMk = document.getElementById('filter-soal-mk')?.value || 'ALL';
+    const filterJenis = document.getElementById('filter-soal-jenis')?.value || 'ALL';
+    if (filterMk === 'ALL' || filterJenis === 'ALL') {
+      return Swal.fire('Pilih Filter Spesifik', 'Pilih Mata Kuliah dan Jenis Ujian terlebih dahulu.', 'warning');
+    }
+
+    const visibleRows = getFilteredSoalRows();
+    const mode = document.getElementById('soal-pick-mode')?.value || 'ALL';
+    const countVal = Math.min(visibleRows.length, Math.max(1, Number(document.getElementById('soal-pick-count')?.value) || 40));
+    const validIds = new Set(visibleRows.map(r => String(r.ID_SOAL || '').trim()));
+    const selectedArr = [...tempSelectedSoalIds].filter(id => validIds.has(id));
+
+    if (mode === 'SELECTED' && selectedArr.length === 0) {
+      return Swal.fire('Belum Ada Soal Dipilih', 'Centang minimal 1 soal dari bank soal atau gunakan mode Acak Otomatis.', 'warning');
+    }
+
+    const allBp = getExamSoalBlueprints();
+    allBp[getBlueprintKey(filterMk, filterJenis)] = {
+      mode: mode,
+      count: countVal,
+      selectedIds: selectedArr
+    };
+    saveExamSoalBlueprints(allBp);
+    updateSoalSelectionCounter();
+
+    const desc = mode === 'ALL'
+      ? `Menggunakan seluruh ${visibleRows.length} soal di bank soal.`
+      : (mode === 'SELECTED'
+          ? `Menggunakan ${selectedArr.length} soal terpilih dari ${visibleRows.length} bank soal.`
+          : `Mengacak otomatis ${countVal} soal dari ${visibleRows.length} bank soal saat ujian.`);
+    Swal.fire('Pengaturan Soal Tersimpan', `${filterMk} (${filterJenis}): ${desc}`, 'success');
+  }
+
+  function renderSoalTable() {
+    const rows = getFilteredSoalRows();
     const tbody = document.getElementById('tbody-soal');
     if (rows.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-slate-500">Belum ada soal ujian.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-slate-500">Belum ada soal ujian.</td></tr>`;
       return;
     }
     tbody.innerHTML = rows.map(s => {
       const meta = parseSoalMeta(s);
+      const idSoal = String(s.ID_SOAL ?? '').trim();
+      const isChecked = tempSelectedSoalIds.has(idSoal);
       return `
-      <tr class="align-middle">
-        <td class="p-2.5 col-compact font-mono text-xs">${escapeHtml(s.ID_SOAL ?? '-')}</td>
+      <tr class="align-middle ${isChecked ? 'bg-emerald-50/70' : ''}">
+        <td class="p-2.5 col-compact">
+          <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleSingleSoalCheckbox('${escapeHtml(idSoal)}', this.checked)" class="w-4 h-4 accent-emerald-600 cursor-pointer">
+        </td>
+        <td class="p-2.5 col-compact font-mono text-xs">${escapeHtml(idSoal || '-')}</td>
         <td class="p-2.5 col-compact font-bold text-emerald-700">${escapeHtml(s.KODE_MK ?? '-')}</td>
         <td class="p-2.5 col-compact">
           <span class="ui-cap-bold px-2 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold">${escapeHtml(meta.kategori)}</span>
@@ -2597,12 +2858,7 @@
   function exportSoalWord() {
     const filterMk = document.getElementById('filter-soal-mk').value || 'ALL';
     const filterJenis = document.getElementById('filter-soal-jenis')?.value || 'ALL';
-    const rows = adminData.soal.filter(s => {
-      const mkMatch = filterMk === 'ALL' || String(s.KODE_MK) === filterMk;
-      const meta = parseSoalMeta(s);
-      const jenisMatch = filterJenis === 'ALL' || meta.kategori === filterJenis;
-      return mkMatch && jenisMatch;
-    });
+    const rows = getFilteredSoalRows();
     if (rows.length === 0) {
       return Swal.fire('Tidak Ada Soal', 'Tidak ada data soal untuk diekspor ke Word.', 'info');
     }
@@ -3204,7 +3460,7 @@
     });
   }
 
-  // --- TABLE: HASIL (DIPISAH PER MATA KULIAH UNTUK MAHASISWA YANG MENGAMBIL 2-3 MK) ---
+  // --- TABLE: HASIL (MENAMPILKAN SUDAH & BELUM UJIAN PER MK, KELAS, DAN JENIS UJIAN) ---
   function getMkNameByCode(kodeMk) {
     const code = String(kodeMk || '').trim().toUpperCase();
     const found = (adminData.mataKuliah || []).find(
@@ -3213,9 +3469,14 @@
     return found ? String(found.NAMA_MK || '').trim() : '';
   }
 
-  function getMergedHasilRows(fMk = 'ALL', fKelas = 'ALL', fJenis = 'ALL') {
+  function getMergedHasilRows(fMk = 'ALL', fKelas = 'ALL', fJenis = 'ALL', fStatus = 'ALL') {
+    const cleanFMk = String(fMk || 'ALL').trim().toUpperCase();
+    const cleanFKelas = String(fKelas || 'ALL').trim().toUpperCase();
+    const cleanFJenis = String(fJenis || 'ALL').trim().toUpperCase();
+    const cleanFStatus = String(fStatus || 'ALL').trim().toUpperCase();
+
     const filteredMhs = adminData.mahasiswa.filter(m =>
-      fKelas === 'ALL' || String(m.KELAS).trim().toUpperCase() === fKelas
+      cleanFKelas === 'ALL' || String(m.KELAS).trim().toUpperCase() === cleanFKelas
     );
 
     const rows = [];
@@ -3226,7 +3487,7 @@
       const mkGroups = {};
       allMhsHasil.forEach(h => {
         const parsed = parseHasilMkAndCat(h.KODE_MK, h.JENIS_UJIAN);
-        if (fMk !== 'ALL' && parsed.kodeMk !== fMk) return;
+        if (cleanFMk !== 'ALL' && parsed.kodeMk !== cleanFMk) return;
         if (!mkGroups[parsed.kodeMk]) {
           mkGroups[parsed.kodeMk] = {
             kodeMk: parsed.kodeMk,
@@ -3245,60 +3506,80 @@
       if (groupKeys.length > 0) {
         groupKeys.forEach(mkKey => {
           const grp = mkGroups[mkKey];
-          if (fJenis !== 'ALL' && grp.scores[fJenis] === null) return;
+          const hasSpecificJenis = cleanFJenis === 'ALL' ? true : (grp.scores[cleanFJenis] !== null);
           const latest = grp.entries[grp.entries.length - 1];
           const weightedScore = computeWeightedScore(grp.scores);
           const fallbackScore = Number(latest.NILAI ?? 0);
-          const finalDisplayScore = weightedScore !== null ? weightedScore : fallbackScore;
+          const finalDisplayScore = cleanFJenis !== 'ALL'
+            ? (hasSpecificJenis ? grp.scores[cleanFJenis] : '-')
+            : (weightedScore !== null ? weightedScore : fallbackScore);
           const namaMk = getMkNameByCode(grp.kodeMk);
 
           rows.push({
-            hasHasil: true,
+            hasHasil: hasSpecificJenis,
             _hasilRowIndex: latest._rowIndex,
             NPM: m.NPM ?? '-',
             NAMA: m.NAMA ?? '-',
             KELAS: latest.KELAS ?? m.KELAS ?? '-',
             KODE_MK: grp.kodeMk,
             NAMA_MK: namaMk || grp.kodeMk,
+            JENIS_FILTER: cleanFJenis,
             UTS: grp.scores.UTS !== null ? grp.scores.UTS : '-',
             UAS: grp.scores.UAS !== null ? grp.scores.UAS : '-',
             QUIZ: grp.scores.QUIZ !== null ? grp.scores.QUIZ : '-',
             PENUGASAN: grp.scores.PENUGASAN !== null ? grp.scores.PENUGASAN : '-',
             NILAI: finalDisplayScore,
-            STATUS_LULUS: latest.STATUS_LULUS ?? 'SUDAH UJIAN',
+            STATUS_LULUS: hasSpecificJenis ? (latest.STATUS_LULUS ?? 'SUDAH UJIAN') : 'BELUM UJIAN',
             PELANGGARAN: latest.PELANGGARAN ?? (m.JML_PELANGGARAN ?? 0)
           });
         });
-      } else if (fMk === 'ALL' && fJenis === 'ALL') {
+      } else {
+        // Tetap tampilkan mahasiswa yang BELUM UJIAN baik pada filter MK spesifik maupun semua MK
+        const targetMkCode = cleanFMk !== 'ALL' ? cleanFMk : '-';
+        const targetMkName = cleanFMk !== 'ALL' ? (getMkNameByCode(cleanFMk) || cleanFMk) : 'BELUM ADA UJIAN';
         rows.push({
           hasHasil: false,
           _hasilRowIndex: null,
           NPM: m.NPM ?? '-',
           NAMA: m.NAMA ?? '-',
           KELAS: m.KELAS ?? '-',
-          KODE_MK: '-',
-          NAMA_MK: 'BELUM ADA UJIAN',
+          KODE_MK: targetMkCode,
+          NAMA_MK: targetMkName,
+          JENIS_FILTER: cleanFJenis,
           UTS: '-',
           UAS: '-',
           QUIZ: '-',
           PENUGASAN: '-',
           NILAI: '-',
-          STATUS_LULUS: m.STATUS_UJIAN === 'SUDAH UJIAN' ? 'SUDAH UJIAN' : 'BELUM UJIAN',
+          STATUS_LULUS: 'BELUM UJIAN',
           PELANGGARAN: m.JML_PELANGGARAN ?? 0
         });
       }
     });
 
+    if (cleanFStatus === 'SUDAH') {
+      return rows.filter(r => r.hasHasil);
+    }
+    if (cleanFStatus === 'BELUM') {
+      return rows.filter(r => !r.hasHasil);
+    }
     return rows;
   }
 
   function buildHasilTableHtml(rows, tableTitle = '', badgeInfo = '') {
+    const sudahCount = rows.filter(r => r.hasHasil).length;
+    const belumCount = rows.length - sudahCount;
+    const computedBadge = badgeInfo || `${rows.length} Mahasiswa (Sudah: ${sudahCount} | Belum: ${belumCount})`;
+
     const headerBanner = tableTitle
       ? `<div class="px-4 py-2.5 bg-slate-100 border-b-2 border-slate-300 flex flex-wrap items-center justify-between gap-2">
            <span class="ui-cap-bold text-xs font-extrabold text-emerald-900">📚 ${escapeHtml(tableTitle)}</span>
-           <span class="ui-cap-bold text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900">${escapeHtml(badgeInfo || `${rows.length} Mahasiswa`)}</span>
+           <span class="ui-cap-bold text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900">${escapeHtml(computedBadge)}</span>
          </div>`
-      : '';
+      : `<div class="px-4 py-2 bg-slate-100 border-b-2 border-slate-300 flex flex-wrap items-center justify-between gap-2">
+           <span class="ui-cap-bold text-xs font-extrabold text-slate-800">Rekapitulasi Peserta Ujian</span>
+           <span class="ui-cap-bold text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-100 border border-sky-300 text-sky-900">${escapeHtml(computedBadge)}</span>
+         </div>`;
 
     const bodyHtml = rows.length === 0
       ? `<tr><td colspan="12" class="p-6 text-slate-500">Belum ada data mahasiswa / nilai ujian.</td></tr>`
@@ -3308,7 +3589,7 @@
             : `<span class="text-xs text-slate-400">-</span>`;
 
           return `
-            <tr>
+            <tr class="${h.hasHasil ? '' : 'bg-rose-50/40'}">
               <td class="col-compact cell-left font-mono">${escapeHtml(h.NPM)}</td>
               <td class="col-nama-wide cell-left font-bold">${escapeHtml(h.NAMA)}</td>
               <td class="col-kelas font-bold">${escapeHtml(h.KELAS)}</td>
@@ -3354,8 +3635,9 @@
     const fMk = document.getElementById('filter-hasil-mk').value || 'ALL';
     const fKelas = document.getElementById('filter-hasil-kelas').value || 'ALL';
     const fJenis = document.getElementById('filter-hasil-jenis')?.value || 'ALL';
+    const fStatus = document.getElementById('filter-hasil-status')?.value || 'ALL';
     const groupMode = document.getElementById('filter-hasil-group-mode')?.value || 'BY_MK';
-    const rows = getMergedHasilRows(fMk, fKelas, fJenis);
+    const rows = getMergedHasilRows(fMk, fKelas, fJenis, fStatus);
     const container = document.getElementById('hasil-container');
     if (!container) return;
 
@@ -3365,14 +3647,14 @@
     }
 
     if (groupMode === 'COMBINED' || fMk !== 'ALL') {
+      const jenisSuffix = fJenis !== 'ALL' ? ` [${fJenis}]` : '';
       const mkTitle = fMk !== 'ALL'
-        ? `${fMk}${getMkNameByCode(fMk) ? ' — ' + getMkNameByCode(fMk) : ''}`
-        : '';
-      container.innerHTML = buildHasilTableHtml(rows, mkTitle, `${rows.length} Peserta`);
+        ? `${fMk}${getMkNameByCode(fMk) ? ' — ' + getMkNameByCode(fMk) : ''}${jenisSuffix}`
+        : (fJenis !== 'ALL' ? `SEMUA MATA KULIAH${jenisSuffix}` : '');
+      container.innerHTML = buildHasilTableHtml(rows, mkTitle);
       return;
     }
 
-    // Pisahkan hasil ujian berdasarkan masing-masing Mata Kuliah (untuk mahasiswa yang mengambil 2-3 MK)
     const groupedByMk = {};
     const validMkOrder = (adminData.mataKuliah || [])
       .map(m => String(m.KODE_MK || '').trim().toUpperCase())
@@ -3398,10 +3680,11 @@
     container.innerHTML = allKeys.map(mkKey => {
       const mkRows = groupedByMk[mkKey];
       const namaMk = mkKey === '-' ? 'BELUM MENGIKUTI UJIAN MATA KULIAH MANAPUN' : getMkNameByCode(mkKey);
+      const jenisSuffix = fJenis !== 'ALL' ? ` [${fJenis}]` : '';
       const titleLabel = mkKey === '-'
         ? 'BELUM ADA UJIAN'
-        : `${mkKey}${namaMk ? ' — ' + namaMk : ''}`;
-      return buildHasilTableHtml(mkRows, titleLabel, `${mkRows.length} Mahasiswa`);
+        : `${mkKey}${namaMk ? ' — ' + namaMk : ''}${jenisSuffix}`;
+      return buildHasilTableHtml(mkRows, titleLabel);
     }).join('');
   }
 
@@ -3423,13 +3706,13 @@
     const fMk = document.getElementById('filter-hasil-mk').value || 'ALL';
     const fKelas = document.getElementById('filter-hasil-kelas').value || 'ALL';
     const fJenis = document.getElementById('filter-hasil-jenis')?.value || 'ALL';
-    const allRows = getMergedHasilRows(fMk, fKelas, fJenis).map(({ hasHasil, _hasilRowIndex, ...rest }) => rest);
+    const fStatus = document.getElementById('filter-hasil-status')?.value || 'ALL';
+    const allRows = getMergedHasilRows(fMk, fKelas, fJenis, fStatus).map(({ hasHasil, _hasilRowIndex, JENIS_FILTER, ...rest }) => rest);
 
     const wb = XLSX.utils.book_new();
     const wsAll = XLSX.utils.json_to_sheet(allRows);
     XLSX.utils.book_append_sheet(wb, wsAll, 'Semua_MK');
 
-    // Buat sheet terpisah per Mata Kuliah di Excel agar nilai tiap MK terpisah rapi
     const mkCodes = [...new Set(allRows.map(r => String(r.KODE_MK || '').trim()).filter(k => k && k !== '-'))];
     mkCodes.forEach((mkCode, idx) => {
       const mkRows = allRows.filter(r => String(r.KODE_MK || '').trim() === mkCode);
