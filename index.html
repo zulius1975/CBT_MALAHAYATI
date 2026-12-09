@@ -1202,6 +1202,20 @@
     return str;
   }
 
+  function formatDateYMD(val) {
+    const str = String(val ?? '').trim();
+    if (!str || str === '-') return '-';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+    const parsed = new Date(str);
+    if (!Number.isNaN(parsed.getTime())) {
+      const y = parsed.getFullYear();
+      const m = String(parsed.getMonth() + 1).padStart(2, '0');
+      const d = String(parsed.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    return str.slice(0, 10);
+  }
+
   function formatStatusUjianIcon(statusVal) {
     const upper = String(statusVal ?? '').trim().toUpperCase();
     if (upper === 'SUDAH UJIAN') {
@@ -2879,7 +2893,7 @@
         <td class="p-2.5 col-compact font-mono text-xs">${j.ID_JADWAL ?? '-'}</td>
         <td class="p-2.5 col-compact font-bold text-emerald-700">${j.KODE_MK ?? '-'}</td>
         <td class="p-2.5 col-kelas"><span class="ui-cap-bold px-2 py-0.5 rounded bg-sky-100 border border-sky-300 text-sky-900 text-xs font-bold">${String(j.KELAS ?? '-').toUpperCase()}</span></td>
-        <td class="p-2.5 col-compact font-mono">${j.TANGGAL ?? '-'}</td>
+        <td class="p-2.5 col-compact font-mono">${formatDateYMD(j.TANGGAL)}</td>
         <td class="p-2.5 col-compact font-mono font-bold">${formatTimeHHmm(j.WAKTU_MULAI)}</td>
         <td class="p-2.5 col-compact font-mono font-bold">${formatTimeHHmm(j.WAKTU_SELESAI)}</td>
         <td class="p-2.5 col-compact">
