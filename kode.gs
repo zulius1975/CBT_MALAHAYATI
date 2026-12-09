@@ -1,4 +1,4 @@
-const SS = SpreadsheetApp.openById("1ugXSuJrKTLres25jXMAuRvTzJt9RON26GBie4XkaVvk");
+const SS = SpreadsheetApp.openById("19r0nWgX0oy9PAvpyBebWpwkefIAOlBmHA18dvGTtuBk");
 const LOGO_FILE_ID = "13R2epUxEHVuW0Ca-PHVPv0SfTQl4Pj2m";
 const EXAM_CATEGORIES = ['UTS', 'UAS', 'QUIZ', 'PENUGASAN'];
 const QUESTION_FORMATS = ['PGS', 'PGK', 'PKKS', 'ESSAY'];
