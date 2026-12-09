@@ -146,15 +146,17 @@ function getSubjectViolationStatus(npm, kodeMk, maxBlokirOverride, pelanggaranLi
   };
 }
 
-// Helper: Normalisasi string waktu menjadi HH:mm
-function normalizeTimeHHmm(val, tz) {
+// Contoh pemformatan tanggal di Kode.gs agar tidak bergeser ke UTC:
+function formatTanggalJakarta_(val) {
+  if (!val) return "";
   if (val instanceof Date) {
-    return Utilities.formatDate(val, tz, 'HH:mm');
+    return Utilities.formatDate(val, "Asia/Jakarta", "yyyy-MM-dd");
   }
-  const str = String(val || '').trim();
-  const match = str.match(/^(\d{1,2}):(\d{2})/);
-  if (match) {
-    return `${String(match[1]).padStart(2, '0')}:${match[2]}`;
+  var str = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  var d = new Date(str);
+  if (!isNaN(d.getTime())) {
+    return Utilities.formatDate(d, "Asia/Jakarta", "yyyy-MM-dd");
   }
   return str;
 }
