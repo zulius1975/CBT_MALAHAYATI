@@ -1,4 +1,4 @@
-const SS = SpreadsheetApp.openById("19r0nWgX0oy9PAvpyBebWpwkefIAOlBmHA18dvGTtuBk");
+const SS = SpreadsheetApp.openById("1ugXSuJrKTLres25jXMAuRvTzJt9RON26GBie4XkaVvk");
 const LOGO_FILE_ID = "13R2epUxEHVuW0Ca-PHVPv0SfTQl4Pj2m";
 const EXAM_CATEGORIES = ['UTS', 'UAS', 'QUIZ', 'PENUGASAN'];
 const QUESTION_FORMATS = ['PGS', 'PGK', 'PKKS', 'ESSAY'];
@@ -65,6 +65,7 @@ function handleApiRequest(action, args) {
     updateSoal: (a) => updateSoal(a[0], a[1]),
     manageSoal: (a) => manageSoal(a[0], a[1], a[2], a[3]),
     saveJadwal: (a) => saveJadwal(a[0], a[1], a[2], a[3], a[4], a[5]),
+    updateJadwal: (a) => updateJadwal(a[0], a[1], a[2], a[3], a[4], a[5], a[6]),
     deleteJadwal: (a) => deleteJadwal(a[0]),
     deleteHasil: (a) => deleteHasil(a[0], a[1], a[2]),
     clearPelanggaran: () => clearPelanggaran(),
@@ -1288,6 +1289,29 @@ function saveJadwal(kodeMk, kelas, tanggal, waktuMulai, waktuSelesai, jenisUjian
     cleanMulai ? `'${cleanMulai}` : '',
     cleanSelesai ? `'${cleanSelesai}` : ''
   ]);
+  return getAdminDashboardData();
+}
+
+function updateJadwal(rowIndex, kodeMk, kelas, tanggal, waktuMulai, waktuSelesai, jenisUjian) {
+  const sheet = SS.getSheetByName('JADWAL');
+  const startDataRow = getHeaderRowIndex(sheet.getDataRange().getValues()) + 2;
+  if (rowIndex >= startDataRow) {
+    const cleanMk = String(kodeMk || '').trim().toUpperCase();
+    const cleanJenis = EXAM_CATEGORIES.includes(String(jenisUjian || '').trim().toUpperCase())
+      ? String(jenisUjian).trim().toUpperCase()
+      : 'UTS';
+    const mkLabel = `${cleanMk} [${cleanJenis}]`;
+    const cleanTgl = String(tanggal || '').trim();
+    const cleanMulai = normalizeTimeHHmm(waktuMulai, 'Asia/Jakarta');
+    const cleanSelesai = normalizeTimeHHmm(waktuSelesai, 'Asia/Jakarta');
+    sheet.getRange(rowIndex, 2, 1, 5).setValues([[
+      mkLabel,
+      String(kelas || 'SEMUA').trim().toUpperCase(),
+      cleanTgl ? `'${cleanTgl}` : '',
+      cleanMulai ? `'${cleanMulai}` : '',
+      cleanSelesai ? `'${cleanSelesai}` : ''
+    ]]);
+  }
   return getAdminDashboardData();
 }
 
