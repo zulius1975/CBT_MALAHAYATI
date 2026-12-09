@@ -989,7 +989,7 @@
 </div>
 
 <script>
-  const APPS_SCRIPT_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbz163gzOf4WPIsFTmFZbCLglthTF9O1QaAY5XA8sNt2h_W78mCXLSzVOYcSkoi_BYj5/exec";
+  const APPS_SCRIPT_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwiqBeihb8TtrpJDukwI9MSOfu-P8nm-ngfH1VECxt0CKa57D6NV-fc7JVrf2QTHtHU/exec";
 
   (function setupAppsScriptFetchBridge() {
     const hasNativeBridge =
@@ -1010,13 +1010,11 @@
           }
           return async function (...args) {
             try {
-              const url = new URL(APPS_SCRIPT_WEBAPP_URL);
-              url.searchParams.set("action", String(propName));
-              url.searchParams.set("args", JSON.stringify(args));
-
-              const res = await fetch(url.toString(), {
-                method: "GET",
-                redirect: "follow"
+              const res = await fetch(APPS_SCRIPT_WEBAPP_URL, {
+                method: "POST",
+                redirect: "follow",
+                headers: { "Content-Type": "text/plain;charset=utf-8" },
+                body: JSON.stringify({ action: String(propName), args })
               });
               const text = await res.text();
               let data;
